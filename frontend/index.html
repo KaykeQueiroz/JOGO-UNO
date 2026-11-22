@@ -9,7 +9,7 @@
 <body>
   <header class="topbar">
     <div class="wordmark">UNO</div>
-    <span class="mode"><i></i> Partida local</span>
+    <span class="mode"><i></i> Multijogador</span>
     <nav aria-label="Partida"><button id="rules">Como jogar</button><button id="new-game">Nova partida</button></nav>
   </header>
   <main>
@@ -31,11 +31,11 @@
   <dialog id="setup">
     <form id="setup-form">
       <h1>Nova partida</h1>
-      <p>Escolha seu nome e quantos jogadores terão na mesa.</p>
+      <p>Crie uma sala ou informe o código para entrar em uma partida.</p>
       <label>Seu nome<input id="name" maxlength="20" value="Kayke" required></label>
-      <label>Jogadores<select id="players"><option value="2">2 jogadores</option><option value="3">3 jogadores</option><option value="4" selected>4 jogadores</option></select></label>
-      <button class="primary">Começar partida →</button>
-      <small>Você joga contra adversários automáticos.</small>
+      <label>Código da sala (deixe vazio para criar)<input id="room-code" maxlength="6" placeholder="Ex.: A12B3C" autocomplete="off"></label><label>Limite de jogadores ao criar<select id="players"><option value="2">2 jogadores</option><option value="3">3 jogadores</option><option value="4" selected>4 jogadores</option></select></label>
+      <button class="primary">Entrar na mesa →</button>
+      <small>Abra outra aba ou outro computador e entre com o mesmo código.</small>
     </form>
   </dialog>
   <dialog id="colors"><h2>Escolha a próxima cor</h2><div class="color-options"></div></dialog>
