@@ -9,8 +9,23 @@ import java.util.UUID;
 import java.util.concurrent.*;
 import static uno.DadosJogo.*;
 
-/** Testa a integração RMI, HTTP e SSE usando conexões locais. */
+/**
+ * teste de integração: sobe registry rmi, servidor, ponte http e um cliente http
+ * em portas livres da própria máquina e percorre o caminho completo do jogo.
+ *
+ * 1) rmi: cria sala, entra, recebe callback, inicia e confere as 7 cartas de cada jogador
+ * 2) http: cria sala e entra pela api, convidado não consegue iniciar, criador consegue
+ *    e o token do convidado não aparece na resposta do criador
+ * 
+ * 3) arquivos e estado: a página principal é servida e /api/state responde com a sala
+ * 4) sse: abre a conexão de eventos, faz uma jogada pela api e espera chegar o evento
+ *    da versão seguinte (jogada, servidor, callback rmi e sse)
+ *
+ * no final cancela a inscrição e desativa os objetos remotos.
+ */
+
 public final class TesteRede {
+
     private static final class Callback extends UnicastRemoteObject implements OuvinteJogo {
         final CountDownLatch received = new CountDownLatch(1);
 
@@ -24,26 +39,33 @@ public final class TesteRede {
     }
 
     public static void main(String[] args) throws Exception {
+
         System.setProperty("java.rmi.server.hostname", "127.0.0.1");
         System.setProperty("sun.rmi.transport.tcp.responseTimeout", "5000");
         java.io.ObjectInputFilter.Config.setSerialFilter(Aplicacao.serializationFilter());
+
         int registryPort = freePort();
         int httpPort = freePort();
         Registry registry = LocateRegistry.createRegistry(registryPort);
+
         try (ServidorUno server = new ServidorUno(0)) {
             registry.rebind("JogoUno", server);
             ServicoUno remote = (ServicoUno) LocateRegistry.getRegistry("127.0.0.1", registryPort).lookup("JogoUno");
             Session first = remote.create("Kayke", 2);
             Session second = remote.join(first.room(), "Alana");
             Callback callback = new Callback();
+
             try {
                 remote.subscribe(first.token(), callback);
                 require(callback.received.await(5, TimeUnit.SECONDS), "Callback RMI não recebido.");
+
                 State before = remote.state(first.token());
                 State playing = remote.execute(new Command(first.token(), UUID.randomUUID().toString(),
                         before.version(), "start", null, null));
+
                 require(playing.hand().size() == 7 && remote.state(second.token()).hand().size() == 7,
                         "Distribuição por RMI falhou.");
+                        
                 try (ServidorHttp bridge = new ServidorHttp(remote, "127.0.0.1", httpPort, Path.of("frontend"))) {
                     bridge.start();
                     HttpClient client = HttpClient.newBuilder()

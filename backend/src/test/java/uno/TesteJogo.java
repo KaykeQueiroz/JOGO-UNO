@@ -5,7 +5,17 @@ import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import static uno.DadosJogo.*;
 
+/**
+ * testes das regras do jogo, do serviço e da segurança, sem usar rede.
+ * não usa framework: cada verificação lança AssertionError se falhar,
+ * e no final imprime a quantidade de verificações que passaram.
+ *
+ * check  = confere se uma condição é verdadeira
+ * expect = confere se uma jogada inválida foi recusada com ErroJogo
+ */
+
 public final class TesteJogo {
+
     private static int checks;
 
     public static void main(String[] args) throws Exception {
@@ -23,9 +33,11 @@ public final class TesteJogo {
         List<Card> cards = Sala.newDeck();
         check(cards.size() == 108, "108 cartas");
         check(cards.stream().map(Card::id).distinct().count() == 108, "IDs únicos");
+
         for (String color : Sala.COLORS) {
             check(cards.stream().filter(c -> c.color().equals(color)).count() == 25, "25 cartas por cor");
         }
+
         check(cards.stream().filter(c -> c.color().equals("wild")).count() == 8, "8 curingas");
     }
 
@@ -96,6 +108,7 @@ public final class TesteJogo {
             if (value.equals("reverse")) check(room.direction == -1, "inverteu");
             if (value.equals("+2")) check(room.players.get(1).hand.size() == before + 2, "comprou duas");
         }
+
         Sala two = game(2);
         prepare(two, "reverse");
         two.play(two.players.get(0), two.players.get(0).hand.get(0).id(), null);
@@ -170,6 +183,7 @@ public final class TesteJogo {
     }
 
     private static void service() throws Exception {
+
         try (ServidorUno server = new ServidorUno(0)) {
             expect(() -> server.create(" ", 2), "nome vazio");
             expect(() -> server.create("Kayke", 5), "limite de jogadores");
@@ -196,6 +210,7 @@ public final class TesteJogo {
             String cardId = started.playableIds().isEmpty() ? null : started.playableIds().get(0);
             AtomicInteger accepted = new AtomicInteger();
             ExecutorService workers = Executors.newFixedThreadPool(2);
+
             try {
                 List<Future<?>> tasks = new ArrayList<>();
                 for (int i = 0; i < 2; i++) {
@@ -207,6 +222,7 @@ public final class TesteJogo {
                         } catch (ErroJogo expected) {}
                     }));
                 }
+
                 for (Future<?> task : tasks) task.get();
                 check(accepted.get() == 1, "uma ação concorrente aceita");
                 check(server.state(owner.token()).version() == version + 1, "versão avançou uma vez");
@@ -255,6 +271,7 @@ public final class TesteJogo {
             checks++;
             return;
         }
+        
         throw new AssertionError("Esperava recusa: " + label);
     }
 
