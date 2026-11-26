@@ -60,7 +60,7 @@ public final class Aplicacao {
                 game = new ServidorUno(gamePort);
                 registry = LocateRegistry.createRegistry(registryPort);
                 registry.rebind("JogoUno", game);
-                System.out.println("JogoUno registrado na porta " + registryPort + ".");
+                //System.out.println("JogoUno registrado na porta " + registryPort + ".");
             }
 
             // parte da ponte: encontra o jogo pelo registro rmi e abre o servidor http
@@ -73,7 +73,7 @@ public final class Aplicacao {
                 bridge.start();
 
                 System.out.println("Abra http://localhost:" + httpPort + " no navegador.");
-                System.out.println("Para jogar em rede, use -Duno.httpHost=0.0.0.0.");
+                //System.out.println("Para jogar em rede, use -Duno.httpHost=0.0.0.0.");
             }
 
         } catch (Exception e) {
