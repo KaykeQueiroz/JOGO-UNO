@@ -1,3 +1,4 @@
+// animações das cartas: voo entre monte, mão e descarte, e criação da carta virada; respeita a preferência por menos movimento.
 'use strict';
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');

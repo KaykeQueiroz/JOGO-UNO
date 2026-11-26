@@ -1,54 +1,153 @@
 <!doctype html>
+
+<!--
+  página única do jogo uno multijogador.
+  este arquivo traz apenas a estrutura (o esqueleto) da tela: quem preenche cartas, jogadores,
+  textos e botões é o app.js, que localiza cada elemento pelo id definido aqui.
+  por isso, nunca renomeie um id sem ajustar o app.js.
+
+  organização da página:
+    1) cabeçalho: nome do jogo, estado da conexão e botões de navegação
+    2) mesa de jogo: adversários, monte, descarte, status, jogador e mão
+    3) área abaixo da mesa: dica do momento e histórico da partida
+    4) caixas de diálogo: entrar na sala, escolher cor e regras
+    5) aviso temporário (toast) e scripts
+-->
+
 <html lang="pt-BR">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>UNO • Mesa de jogo</title>
+  <title>Jogo UNO</title>
+
   <link rel="stylesheet" href="style.css">
 </head>
+
 <body>
   <header class="topbar">
+    <!-- nome do jogo -->
     <div class="wordmark">UNO</div>
+
+    <!-- o app.js troca este texto para mostrar a sala e o estado da conexão
+         (por exemplo "sala A12B3C · conectado" ou "reconectando"); o <i> é a bolinha decorativa -->
     <span class="mode"><i></i> Multijogador</span>
+
+    <!-- botões do topo: "como jogar" abre o diálogo de regras e "nova partida" inicia a partida
+         (o app.js muda o texto para "iniciar partida" ou "jogar novamente" e só habilita para o criador da sala) -->
     <nav aria-label="Partida"><button id="rules">Como jogar</button><button id="new-game">Nova partida</button></nav>
   </header>
+
   <main>
+    <!-- ======================= 2) mesa de jogo ======================= -->
     <section class="table" id="table" aria-label="Mesa de UNO">
+      <!-- fundo decorativo da mesa (aria-hidden esconde dos leitores de tela) -->
       <div class="felt" aria-hidden="true"></div>
+
+      <!-- marca d'água "uno" no centro da mesa, também decorativa -->
       <div class="table-mark" aria-hidden="true">UNO</div>
+
+      <!-- lugares dos adversários; o app.js cria um bloco para cada jogador com nome,
+           quantidade de cartas e as cartas viradas -->
       <div id="opponents" class="opponents"></div>
+
+      <!-- centro da mesa: monte de compra e pilha de descarte -->
       <div class="center">
-        <div class="pile"><button class="card back" id="draw" aria-label="Comprar uma carta"><span>UNO</span></button><small>COMPRAR <b id="deck-count"></b></small></div>
-        <div class="pile"><div id="discard"></div><small id="current-color"></small></div>
+        <!-- monte de compra: o botão é a pilha de cartas viradas (clicar compra uma carta)
+             e o número ao lado mostra quantas cartas ainda restam -->
+        <div class="pile"><button class="card back" id="draw"
+            aria-label="Comprar uma carta"><span>UNO</span></button><small>COMPRAR <b id="deck-count"></b></small></div>
+
+        <!-- descarte: o app.js coloca aqui a carta do topo e, abaixo dela, escreve a cor ativa
+             (importante depois de um curinga, quando a cor pode ser diferente da carta) -->
+        <div class="pile">
+          <div id="discard"></div><small id="current-color"></small>
+        </div>
       </div>
+
+      <!-- faixa de status: sentido do jogo (horário ou anti-horário) e de quem é a vez
+           (role="status" faz leitores de tela anunciarem a mudança) -->
       <div class="status"><span id="direction"></span><strong id="turn" role="status"></strong></div>
-      <div class="player"><span class="avatar">K</span><div><strong id="player-name"></strong><small id="hand-count"></small></div></div>
+
+      <!-- identificação do próprio jogador: inicial do nome, nome e quantidade de cartas na mão -->
+      <div class="player"><span class="avatar">K</span>
+        <div><strong id="player-name"></strong><small id="hand-count"></small></div>
+      </div>
+
+      <!-- mão do jogador: o app.js cria uma carta clicável para cada carta e deixa
+           habilitadas apenas as que podem ser jogadas agora -->
       <div id="hand" class="hand" aria-label="Sua mão"></div>
+
+      <!-- botões de ação do jogador: "passar" (só depois de comprar) e "uno!" (só com duas cartas na mão) -->
       <div class="actions"><button id="pass">Passar →</button><button id="uno" class="uno">UNO!</button></div>
     </section>
-    <div class="under-table"><span id="hint"></span><details><summary>Histórico da partida</summary><ol id="log"></ol></details></div>
+
+    <!-- ======================= 3) abaixo da mesa ======================= -->
+    <div class="under-table"><span id="hint"></span>
+      <!-- histórico das últimas jogadas; fica recolhido e abre ao clicar no título -->
+      <details>
+        <summary>Histórico da partida</summary>
+        <ol id="log"></ol>
+      </details>
+    </div>
   </main>
+
+  <!-- ======================= 4) diálogos ======================= -->
+
+  <!-- diálogo inicial: aparece ao abrir a página (ou quando não há sessão salva) e permite
+       criar uma sala nova ou entrar em uma existente -->
   <dialog id="setup">
     <form id="setup-form">
       <h1>Nova partida</h1>
       <p>Crie uma sala ou informe o código para entrar em uma partida.</p>
+
+      <!-- nome do jogador (de 1 a 20 caracteres, obrigatório) -->
       <label>Seu nome<input id="name" maxlength="20" value="Kayke" required></label>
-      <label>Código da sala (deixe vazio para criar)<input id="room-code" maxlength="6" placeholder="Ex.: A12B3C" autocomplete="off"></label><label>Limite de jogadores ao criar<select id="players"><option value="2">2 jogadores</option><option value="3">3 jogadores</option><option value="4" selected>4 jogadores</option></select></label>
+
+      <!-- código da sala com 6 caracteres: se estiver vazio, o jogador cria uma sala nova;
+           se estiver preenchido, entra na sala indicada -->
+      <label>Código da sala (deixe vazio para criar)<input id="room-code" maxlength="6" placeholder="Ex.: A12B3C"
+          autocomplete="off"></label><!-- limite de jogadores, usado somente ao criar uma sala (de 2 a 4, padrão 4) --><label>Limite de jogadores ao criar<select id="players">
+          <option value="2">2 jogadores</option>
+          <option value="3">3 jogadores</option>
+          <option value="4" selected>4 jogadores</option>
+        </select></label>
+
+      <!-- envia o formulário (o app.js cria ou entra na sala) -->
       <button class="primary">Entrar na mesa →</button>
       <small>Abra outra aba ou outro computador e entre com o mesmo código.</small>
     </form>
   </dialog>
-  <dialog id="colors"><h2>Escolha a próxima cor</h2><div class="color-options"></div></dialog>
+
+  <!-- diálogo para escolher a cor depois de jogar um curinga; o app.js cria os quatro botões de cor
+       dentro de .color-options -->
+  <dialog id="colors">
+    <h2>Escolha a próxima cor</h2>
+    <div class="color-options"></div>
+  </dialog>
+
+  <!-- diálogo com as regras do jogo, aberto pelo botão "como jogar" -->
   <dialog id="rules-dialog">
     <h2>Como jogar</h2>
-    <p>Combine a cor, o número ou o símbolo da carta na mesa. Se não tiver uma carta válida, compre uma. Você pode jogar a carta comprada ou passar.</p>
-    <p>⊘ pula a vez, ⇄ inverte o sentido e +2 faz o próximo jogador comprar duas cartas e perder a vez. Curingas permitem escolher a cor. O +4 só pode ser usado sem outra carta da cor atual.</p>
+    <p>Combine a cor, o número ou o símbolo da carta na mesa. Se não tiver uma carta válida, compre uma. Você pode jogar
+      a carta comprada ou passar.</p>
+    <p>⊘ pula a vez, ⇄ inverte o sentido e +2 faz o próximo jogador comprar duas cartas e perder a vez. Curingas
+      permitem escolher a cor. O +4 só pode ser usado sem outra carta da cor atual.</p>
     <p>Declare UNO antes de jogar a penúltima carta. Se esquecer, compre duas. Vence quem ficar sem cartas.</p>
     <button class="primary" id="close-rules">Entendi</button>
   </dialog>
+
+  <!-- ======================= 5) aviso e scripts ======================= -->
+
+  <!-- aviso temporário (toast) usado para mostrar mensagens de erro, como uma jogada recusada pelo servidor -->
   <div id="toast" role="status"></div>
+  
+  <!-- animations.js: animação das cartas voando entre o monte, a mão e o descarte -->
   <script src="animations.js"></script>
+
+  <!-- app.js: lógica da página (comunicação com o servidor e desenho da mesa);
+       vem depois porque usa as funções do animations.js -->
   <script src="app.js"></script>
 </body>
-</html>
 
+</html>
