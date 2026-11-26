@@ -1,3 +1,5 @@
+// lógica da interface: conversa com a api da ponte http (fetch e eventsource), guarda a sessão da aba,
+// desenha a mesa, a mão e os adversários a cada estado recebido e dispara as animações.
 'use strict';
 
 const element = id => document.getElementById(id);
