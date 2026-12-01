@@ -24,6 +24,8 @@ Cada aba guarda a própria sessão em sessionStorage. Recarregar uma aba recuper
 
 A opção Jogar novamente aparece ao fim da partida para o criador da sala.
 
+Durante a partida, o ícone de menu no topo reúne as instruções e a opção de sair. O administrador também pode encerrar a partida, sem declarar um vencedor. Ao sair, a administração passa ao primeiro participante restante. Com pelo menos dois jogadores a partida continua; se restar apenas um, a sala volta a aguardar participantes. Salas vazias são removidas. Uma vitória por descarte da última carta exibe o vencedor com troféu e confetes, respeitando a preferência por menos movimento.
+
 ## Executar no Linux ou macOS
 
 ```sh

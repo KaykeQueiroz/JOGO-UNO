@@ -101,6 +101,19 @@ public final class TesteRede {
                                     && remote.state(guestToken).hand().size() == 7,
                             "Distribuição após início por HTTP falhou.");
                     require(!started.body().contains(guestToken), "Token do convidado exposto.");
+                    long menuVersion = remote.state(ownerToken).version();
+                    HttpResponse<String> endDenied = post(client, root + "/api/actions",
+                            "requestId=" + UUID.randomUUID() + "&version=" + menuVersion + "&action=end", guestToken);
+                    require(endDenied.statusCode() == 400, "Convidado conseguiu encerrar por HTTP.");
+                    HttpResponse<String> ended = post(client, root + "/api/actions",
+                            "requestId=" + UUID.randomUUID() + "&version=" + menuVersion + "&action=end", ownerToken);
+                    require(ended.statusCode() == 200 && remote.state(ownerToken).winnerId() == null
+                            && remote.state(ownerToken).phase().equals(Sala.FINISHED), "Encerramento HTTP falhou.");
+                    HttpResponse<String> left = post(client, root + "/api/leave", "", ownerToken);
+                    require(left.statusCode() == 200 && remote.state(guestToken).ownerId()
+                            .equals(remote.state(guestToken).players().get(0).id()), "Saída HTTP falhou.");
+                    require(post(client, root + "/api/leave", "", ownerToken).statusCode() == 200,
+                            "Repetir saída HTTP falhou.");
                     // parte 3: a página principal é servida e o estado é consultado pela api
                     HttpResponse<String> page = client.send(HttpRequest.newBuilder(URI.create(root)).build(),
                             HttpResponse.BodyHandlers.ofString());

@@ -19,7 +19,10 @@ public interface ServicoUno extends Remote {
     // consulta o estado atual da partida para o dono do token
     DadosJogo.State state(String token) throws RemoteException, ErroJogo;
 
-    // executa uma ação (iniciar, jogar, comprar, passar ou declarar uno)
+    // sai da sala e libera a vaga; o primeiro jogador restante assume a administração
+    void leave(String token) throws RemoteException, ErroJogo;
+
+    // executa uma ação (iniciar, encerrar, jogar, comprar, passar ou declarar uno)
     DadosJogo.State execute(DadosJogo.Command command) throws RemoteException, ErroJogo;
 
     // registra um ouvinte para receber as atualizações da partida

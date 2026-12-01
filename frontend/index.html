@@ -33,9 +33,14 @@
          (por exemplo "sala A12B3C · conectado" ou "reconectando"); o <i> é a bolinha decorativa -->
     <span class="mode"><i></i> Multijogador</span>
 
-    <!-- botões do topo: "como jogar" abre o diálogo de regras e "nova partida" inicia a partida
-         (o app.js muda o texto para "iniciar partida" ou "jogar novamente" e só habilita para o criador da sala) -->
-    <nav aria-label="Partida"><button id="rules">Como jogar</button><button id="new-game">Nova partida</button></nav>
+    <nav aria-label="Partida">
+      <button id="new-game" hidden>Iniciar partida</button>
+      <button id="game-menu" hidden aria-label="Menu da partida" aria-haspopup="dialog" aria-controls="menu-dialog">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <path d="M4 6h16M4 12h16M4 18h16" />
+        </svg>
+      </button>
+    </nav>
   </header>
 
   <main>
@@ -70,7 +75,7 @@
       <div class="status"><span id="direction"></span><strong id="turn" role="status"></strong></div>
 
       <!-- identificação do próprio jogador: inicial do nome, nome e quantidade de cartas na mão -->
-      <div class="player"><span class="avatar">K</span>
+      <div class="player"><span class="avatar">?</span>
         <div><strong id="player-name"></strong><small id="hand-count"></small></div>
       </div>
 
@@ -102,7 +107,7 @@
       <p>Crie uma sala ou informe o código para entrar em uma partida.</p>
 
       <!-- nome do jogador (de 1 a 20 caracteres, obrigatório) -->
-      <label>Seu nome<input id="name" maxlength="20" value="Kayke" required></label>
+      <label>Seu nome<input id="name" maxlength="20" placeholder="Digite seu nome" required></label>
 
       <!-- código da sala com 6 caracteres: se estiver vazio, o jogador cria uma sala nova;
            se estiver preenchido, entra na sala indicada -->
@@ -126,7 +131,27 @@
     <div class="color-options"></div>
   </dialog>
 
-  <!-- diálogo com as regras do jogo, aberto pelo botão "como jogar" -->
+  <dialog id="menu-dialog" aria-labelledby="menu-title">
+    <h2 id="menu-title">Menu da partida</h2>
+    <div class="menu-options">
+      <button id="rules">Instruções do jogo</button>
+      <button id="leave-game">Sair da partida</button>
+      <button id="end-game" class="danger" hidden>Encerrar partida (admin)</button>
+    </div>
+    <button class="primary" id="close-menu">Voltar à mesa</button>
+  </dialog>
+
+  <dialog id="winner-dialog" aria-labelledby="winner-title" aria-describedby="winner-message">
+    <div id="confetti" aria-hidden="true"></div>
+    <div class="winner-content">
+      <div class="trophy" aria-hidden="true">🏆</div>
+      <h2 id="winner-title">Temos um vencedor!</h2>
+      <p id="winner-message"></p>
+      <button class="primary" id="close-winner">Ver mesa</button>
+    </div>
+  </dialog>
+
+  <!-- diálogo com as regras do jogo, aberto pelo menu -->
   <dialog id="rules-dialog">
     <h2>Como jogar</h2>
     <p>Combine a cor, o número ou o símbolo da carta na mesa. Se não tiver uma carta válida, compre uma. Você pode jogar

@@ -63,7 +63,7 @@ public final class DadosJogo {
             String token,       // sessão de quem está pedindo
             String requestId,   // identificador único do pedido, evita executar a mesma jogada duas vezes
             long version,       // versão da partida que o jogador estava vendo
-            String action,      // start, play, draw, pass ou uno
+            String action,      // start, end, play, draw, pass ou uno
             String cardId,      // carta escolhida (somente na ação play)
             String color        // cor escolhida (somente ao jogar um curinga)
     ) implements Serializable {}

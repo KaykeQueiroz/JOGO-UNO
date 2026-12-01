@@ -1,5 +1,6 @@
 /* visual do jogo: cores, mesa, cartas, mão, diálogos, avisos e ajustes para telas pequenas e para menos movimento. */
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 :root {
   color-scheme: dark;
   font-family: Inter, system-ui, sans-serif;
@@ -29,6 +30,7 @@ nav button, #pass {
   padding: 9px 13px; font-size: 12px; font-weight: 700;
 }
 nav button:hover, #pass:not(:disabled):hover { background: #5d2018; }
+#game-menu { display: grid; place-items: center; min-width: 40px; min-height: 40px; }
 main { max-width: 1380px; margin: auto; padding: 0 4% 24px; }
 .table {
   position: relative; isolation: isolate; min-height: 620px; overflow: hidden;
@@ -137,6 +139,17 @@ form small { display: block; margin-top: 12px; }
 label { display: block; font-size: 12px; margin-top: 15px; }
 input, select { display: block; width: 100%; margin-top: 5px; padding: 11px; border: 1px solid #8f504a; background: #230e10; border-radius: 8px; color: #fff2db; }
 .primary { width: 100%; margin-top: 19px; padding: 11px; border: 0; border-radius: 8px; background: var(--gold); color: #2e1010; font-weight: 800; }
+.menu-options { display: grid; gap: 10px; }
+.menu-options button { padding: 13px; border: 1px solid #794138; border-radius: 9px; background: #230e10; text-align: left; }
+.menu-options button:not(:disabled):hover { background: #5d2018; }
+.menu-options .danger { color: #ffaaa2; }
+.menu-options button:disabled, .primary:disabled { opacity: .6; }
+#winner-dialog { overflow: hidden; text-align: center; border-color: var(--gold); }
+.winner-content { position: relative; }
+#winner-title { color: var(--gold); overflow-wrap: anywhere; }
+.trophy { font-size: 72px; margin-bottom: 12px; }
+#confetti { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.confetti-piece { position: absolute; top: -20px; width: 9px; height: 15px; border-radius: 2px; }
 .color-options { display: flex; flex-wrap: wrap; gap: 8px; }
 .color-options button { flex: 1; padding: 10px 6px; border: 1px solid #ffffff90; border-radius: 8px; background: var(--choice-color); font-weight: 800; text-shadow: 0 1px 4px #000; }
 #toast { position: fixed; z-index: 20; bottom: 16px; left: 50%; transform: translateX(-50%); width: max-content; max-width: 90vw; text-align: center; border: 1px solid #9d573d; background: #301011; padding: 10px 15px; font-size: 13px; border-radius: 9px; opacity: 0; pointer-events: none; transition: opacity .2s; }

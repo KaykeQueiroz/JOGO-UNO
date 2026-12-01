@@ -162,6 +162,17 @@ final class Sala {
             return;
         }
 
+        if ("end".equals(action)) {
+            require(player == players.get(0), "Somente o administrador pode encerrar a partida.");
+            require(PLAYING.equals(phase), "A partida não está em andamento.");
+            phase = FINISHED;
+            winnerId = null;
+            drawnCardId = null;
+            for (Player participant : players) participant.uno = false;
+            note("Partida encerrada pelo administrador.");
+            return;
+        }
+
         // as demais ações só valem durante a partida e na vez do jogador
         boolean gameInProgress = PLAYING.equals(phase);
         require(gameInProgress, "A partida não está em andamento.");
@@ -176,6 +187,44 @@ final class Sala {
             case "uno" -> declareUno(player);
             default -> throw new ErroJogo("Ação desconhecida.");
         }
+    }
+
+    void leave(Player player) {
+        int index = players.indexOf(player);
+        if (index < 0) return;
+        boolean ownerLeaving = index == 0;
+        boolean playing = PLAYING.equals(phase);
+        boolean leavingTurn = playing && index == turn;
+        // Guarda o próximo turno antes de remover a posição da lista.
+        Player nextPlayer = playing ? players.get(leavingTurn ? next(1) : turn) : null;
+        if (playing) {
+            deck.addAll(player.hand);
+            Collections.shuffle(deck);
+        }
+        player.hand.clear();
+        players.remove(index);
+        note(player.name + " saiu da partida.");
+        if (players.isEmpty()) return;
+
+        if (playing && players.size() < 2) {
+            phase = WAITING;
+            winnerId = null;
+            drawnCardId = null;
+            turn = 0;
+            direction = 1;
+            deck.clear();
+            discard.clear();
+            for (Player participant : players) {
+                participant.hand.clear();
+                participant.uno = false;
+            }
+            note("Partida interrompida. Aguardando pelo menos dois jogadores.");
+        } else if (playing) {
+            turn = players.indexOf(nextPlayer);
+            if (leavingTurn) drawnCardId = null;
+        }
+        if (player.id.equals(winnerId)) winnerId = null;
+        if (ownerLeaving) note(players.get(0).name + " agora é o administrador da sala.");
     }
 
     // passa a vez, o que só é permitido depois de comprar uma carta

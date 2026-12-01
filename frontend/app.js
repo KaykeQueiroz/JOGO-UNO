@@ -14,6 +14,7 @@ let animating = false;
 let queued = null;
 let processing = false;
 let toastTimer;
+let announcedWinner = null;
 
 function node(tag, content = '', className = '') {
   const result = document.createElement(tag);
@@ -107,7 +108,7 @@ function render() {
   const winner = state.players.find(player => player.id === state.winnerId);
   let status = myTurn() ? 'Sua vez!' : (current?.name || '') + ' está jogando';
   if (state.phase === 'WAITING') status = 'Aguardando jogadores · ' + state.players.length + ' na sala';
-  if (state.phase === 'FINISHED') status = winner.name + ' venceu!';
+  if (state.phase === 'FINISHED') status = winner ? winner.name + ' venceu!' : 'Partida encerrada.';
   element('turn').textContent = status;
   element('draw').disabled = blocked || !state.canDraw;
   element('pass').disabled = blocked || !state.canPass;
@@ -115,13 +116,39 @@ function render() {
   element('uno').classList.toggle('armed', state.uno);
   element('uno').textContent = state.uno ? 'UNO ✓' : 'UNO!';
   const startable = session.playerId === state.ownerId && state.phase !== 'PLAYING';
+  element('new-game').hidden = state.phase === 'PLAYING';
   element('new-game').textContent = state.phase === 'FINISHED' ? 'Jogar novamente' : 'Iniciar partida';
   element('new-game').disabled = blocked || !startable || state.players.length < 2;
+  element('game-menu').hidden = false;
+  element('leave-game').disabled = blocked;
+  element('end-game').hidden = session.playerId !== state.ownerId || state.phase !== 'PLAYING';
+  element('end-game').disabled = blocked;
   element('log').replaceChildren(...state.history.map(message => node('li', message)));
   element('hint').textContent = state.phase === 'WAITING'
     ? 'Compartilhe o código ' + state.room + '. O criador da sala inicia a partida.'
+    : state.phase === 'FINISHED' ? 'O administrador pode iniciar uma nova partida. Use o menu para sair.'
     : state.drawnCardId ? 'Jogue a carta comprada ou passe a vez.'
     : 'Combine a cor ou o símbolo. Declare UNO antes da penúltima carta.';
+  if (!myTurn()) element('colors').close();
+  if (!animating) showWinner();
+}
+
+function showWinner() {
+  const winner = state.players.find(player => player.id === state.winnerId);
+  if (state.phase !== 'FINISHED' || !winner) {
+    announcedWinner = null;
+    element('winner-dialog').close();
+    return;
+  }
+  const key = state.room + ':' + winner.id;
+  if (announcedWinner === key) return;
+  announcedWinner = key;
+  element('menu-dialog').close();
+  element('rules-dialog').close();
+  element('winner-title').textContent = winner.id === session.playerId ? 'Você venceu!' : winner.name + ' venceu!';
+  element('winner-message').textContent = 'Parabéns, ' + winner.name + '! A última carta foi jogada e a vitória é sua.';
+  element('winner-dialog').showModal();
+  celebrateWinner();
 }
 
 function playerHand(playerId) {
@@ -131,6 +158,7 @@ function playerHand(playerId) {
 }
 
 async function animateChange(previous, next) {
+  const activeSession = session;
   const started = next.phase === 'PLAYING' && previous?.phase !== 'PLAYING';
   const played = previous?.top && next.top && previous.top.id !== next.top.id;
   if (played && !started) {
@@ -141,6 +169,7 @@ async function animateChange(previous, next) {
     origin?.classList.add('arriving');
     await flight(cardNode(next.top), origin, element('discard'));
   }
+  if (session !== activeSession) return;
   state = next;
   render();
   const flights = [];
@@ -161,13 +190,14 @@ async function animateChange(previous, next) {
 }
 
 async function receive(next) {
-  if (!session || (state && next.version <= state.version)) return;
+  if (!session || next.room !== session.room || (state && next.version <= state.version)) return;
   if (!queued || next.version > queued.version) queued = next;
   if (processing) return;
   processing = true;
   try {
     while (queued) {
       const update = queued;
+      const activeSession = session;
       queued = null;
       if (state && update.version <= state.version) continue;
       animating = true;
@@ -176,7 +206,7 @@ async function receive(next) {
         await animateChange(state, update);
       } catch (error) {
         console.error('Falha na animação', error);
-        state = update;
+        if (session === activeSession) state = update;
       } finally {
         animating = false;
         render();
@@ -240,18 +270,79 @@ async function connect(saved) {
   await receive(await request('/api/state'));
   document.querySelector('.mode').textContent = 'Sala ' + session.room;
   events = new EventSource('/api/events?token=' + encodeURIComponent(session.token));
-  events.onmessage = event => receive(JSON.parse(event.data));
-  events.onopen = () => document.querySelector('.mode').textContent = 'Sala ' + session.room + ' · conectado';
-  events.onerror = () => document.querySelector('.mode').textContent = 'Reconectando à sala ' + session.room;
+  events.onmessage = event => { if (session === saved) receive(JSON.parse(event.data)); };
+  events.onopen = () => {
+    if (session === saved) document.querySelector('.mode').textContent = 'Sala ' + saved.room + ' · conectado';
+  };
+  events.onerror = () => {
+    if (session === saved) document.querySelector('.mode').textContent = 'Reconectando à sala ' + saved.room;
+  };
   element('setup').close();
+}
+
+function resetSession() {
+  events?.close();
+  events = null;
+  sessionStorage.removeItem('uno-session');
+  session = null;
+  state = null;
+  queued = null;
+  announcedWinner = null;
+  for (const id of ['menu-dialog', 'rules-dialog', 'winner-dialog', 'colors']) element(id).close();
+  for (const id of ['hand', 'opponents', 'discard', 'log']) element(id).replaceChildren();
+  for (const id of ['player-name', 'hand-count', 'deck-count', 'current-color', 'direction', 'hint']) element(id).textContent = '';
+  document.querySelector('.player .avatar').textContent = '?';
+  document.querySelector('.player').classList.remove('active');
+  document.querySelector('.mode').textContent = 'Multijogador';
+  element('turn').textContent = 'Crie ou entre em uma sala';
+  for (const id of ['draw', 'pass', 'uno']) element(id).disabled = true;
+  element('uno').classList.remove('armed');
+  element('uno').textContent = 'UNO!';
+  element('new-game').hidden = true;
+  element('game-menu').hidden = true;
+  element('room-code').value = '';
+}
+
+async function leaveGame() {
+  if (!session || pending || animating) return;
+  pending = true;
+  render();
+  try {
+    try {
+      await request('/api/leave', {});
+    } catch (error) {
+      if (!(error instanceof TypeError)) throw error;
+      await request('/api/leave', {});
+    }
+    resetSession();
+    element('setup').showModal();
+    notice('Você saiu da partida.');
+  } catch (error) {
+    notice(error.message);
+  } finally {
+    pending = false;
+    render();
+  }
 }
 
 element('draw').onclick = () => action('draw');
 element('pass').onclick = () => action('pass');
 element('uno').onclick = () => action('uno');
 element('new-game').onclick = () => action('start');
-element('rules').onclick = () => element('rules-dialog').showModal();
+element('game-menu').onclick = () => element('menu-dialog').showModal();
+element('close-menu').onclick = () => element('menu-dialog').close();
+element('leave-game').onclick = leaveGame;
+element('end-game').onclick = () => {
+  element('menu-dialog').close();
+  action('end');
+};
+element('rules').onclick = () => {
+  element('menu-dialog').close();
+  element('rules-dialog').showModal();
+};
 element('close-rules').onclick = () => element('rules-dialog').close();
+element('close-winner').onclick = () => element('winner-dialog').close();
+element('winner-dialog').addEventListener('close', stopCelebration);
 element('setup').addEventListener('cancel', event => { if (!state) event.preventDefault(); });
 element('setup-form').onsubmit = async event => {
   event.preventDefault();
@@ -277,7 +368,7 @@ element('setup-form').onsubmit = async event => {
       await connect(JSON.parse(saved));
       return;
     } catch (error) {
-      sessionStorage.removeItem('uno-session');
+      resetSession();
       notice(error.message);
     }
   }

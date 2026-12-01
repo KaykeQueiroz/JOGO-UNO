@@ -123,6 +123,22 @@ public final class ServidorUno extends UnicastRemoteObject implements ServicoUno
         return member.room().view(member.player());
     }
 
+    @Override
+    public synchronized void leave(String token) throws ErroJogo {
+        cleanup();
+        // Repetir a saída após perder uma resposta não deve produzir erro.
+        Membership member = sessions.remove(token);
+        if (member == null) return;
+        callbacks.remove(token);
+        Sala room = member.room();
+        room.leave(member.player());
+        if (room.players.isEmpty()) {
+            rooms.remove(room.code);
+        } else {
+            changed(room);
+        }
+    }
+
     // valida e executa uma ação de um jogador
     @Override
     public synchronized State execute(Command command) throws ErroJogo {

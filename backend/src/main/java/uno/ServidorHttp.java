@@ -182,6 +182,10 @@ public final class ServidorHttp implements AutoCloseable {
             String name = form.get("name");
             response = service.join(room, name);
 
+        } else if (path.equals("/api/leave")) {
+            service.leave(token(exchange));
+            response = Map.of("ok", true);
+
         } else if (path.equals("/api/actions")) {
             // jogar, comprar, passar etc.: se a versão não vier, usa -1 (que será recusada)
             String token = token(exchange);

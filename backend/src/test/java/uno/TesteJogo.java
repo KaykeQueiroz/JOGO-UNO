@@ -25,10 +25,85 @@ public final class TesteJogo {
         actions();
         specialCards();
         purchases();
+        departures();
         randomGames();
         service();
         serialization();
         System.out.println("OK - " + checks + " verificações passaram.");
+    }
+
+    private static void departures() throws Exception {
+        for (int direction : List.of(1, -1)) {
+            for (int turn = 0; turn < 4; turn++) {
+                for (int departing = 0; departing < 4; departing++) {
+                    Sala room = game(4);
+                    room.direction = direction;
+                    room.turn = turn;
+                    room.drawnCardId = "carta-comprada";
+                    Sala.Player current = room.players.get(turn);
+                    Sala.Player leaving = room.players.get(departing);
+                    Sala.Player expected = departing == turn ? room.players.get(room.next(1)) : current;
+                    String expectedOwner = room.players.get(departing == 0 ? 1 : 0).id;
+                    room.leave(leaving);
+                    State after = room.view(expected);
+                    check(after.turnId().equals(expected.id), "saída preserva o próximo turno nos dois sentidos");
+                    check(after.ownerId().equals(expectedOwner), "admin transferido ao sair");
+                    check(Objects.equals(after.drawnCardId(), departing == turn ? null : "carta-comprada"),
+                            "carta comprada pertence ao turno correto");
+                    long total = room.deck.size() + room.discard.size()
+                            + room.players.stream().mapToInt(player -> player.hand.size()).sum();
+                    check(total == 108, "saída devolve as cartas ao baralho");
+                }
+            }
+        }
+
+        Sala endedRoom = game(3);
+        endedRoom.turn = 1;
+        endedRoom.action(endedRoom.players.get(0), command(endedRoom, "end", null, null));
+        check(endedRoom.phase.equals(Sala.FINISHED) && endedRoom.winnerId == null,
+                "admin encerra fora da própria vez");
+
+        Sala room = game(2);
+        room.leave(room.players.get(0));
+        State waiting = room.view(room.players.get(0));
+        check(waiting.phase().equals(Sala.WAITING) && waiting.hand().isEmpty()
+                && waiting.top() == null && waiting.turnId() == null, "um jogador volta à espera sem vitória falsa");
+        room.players.add(new Sala.Player("Novo jogador"));
+        room.start(room.players.get(0));
+        check(room.view(room.players.get(0)).hand().size() == 7, "nova partida após saída");
+
+        try (ServidorUno server = new ServidorUno(0)) {
+            Session owner = server.create("Admin", 3);
+            Session guest = server.join(owner.room(), "Convidado");
+            Session third = server.join(owner.room(), "Terceiro");
+            State playing = server.execute(new Command(owner.token(), "iniciar-menu", server.state(owner.token()).version(),
+                    "start", null, null));
+            expect(() -> server.execute(new Command(guest.token(), "encerrar-negado", playing.version(),
+                    "end", null, null)), "convidado não encerra");
+            // O administrador pode encerrar mesmo fora da própria vez.
+            String card = playing.playableIds().isEmpty() ? null : playing.playableIds().get(0);
+            State next = server.execute(new Command(owner.token(), "jogada-admin", playing.version(),
+                    card == null ? "draw" : "play", card, "blue"));
+            Command end = new Command(owner.token(), "encerrar-admin", next.version(), "end", null, null);
+            State ended = server.execute(end);
+            check(ended.phase().equals(Sala.FINISHED) && ended.winnerId() == null
+                    && ended.turnId() == null && !ended.canDraw(), "encerramento sem vencedor e sem ações de jogo");
+            check(server.execute(end).version() == ended.version(), "encerrar é idempotente");
+            State restarted = server.execute(new Command(owner.token(), "reiniciar-menu", ended.version(), "start", null, null));
+            check(restarted.phase().equals(Sala.PLAYING), "reinicia após encerramento pelo admin");
+            CountDownLatch notification = new CountDownLatch(1);
+            server.subscribe(guest.token(), value -> {
+                if (value.players().size() == 2 && value.ownerId().equals(guest.playerId())) notification.countDown();
+            });
+            server.leave(owner.token());
+            server.leave(owner.token());
+            expect(() -> server.state(owner.token()), "sessão removida ao sair");
+            check(notification.await(3, TimeUnit.SECONDS), "saída e novo admin notificados aos restantes");
+            server.leave(guest.token());
+            check(server.state(third.token()).phase().equals(Sala.WAITING), "restante aguarda novos jogadores");
+            server.leave(third.token());
+            expect(() -> server.join(owner.room(), "Novo"), "sala vazia removida");
+        }
     }
 
     // o baralho tem 108 cartas, ids únicos, 25 por cor e 8 curingas
