@@ -6,6 +6,7 @@ Jogo acadêmico com servidor Java RMI e interface em HTML, CSS e JavaScript. As 
 
 - JDK 21 ou superior com java e javac no PATH.
 - Navegador com suporte a EventSource e Web Animations API.
+- Node.js 18 ou superior apenas para executar os testes da interface.
 - VS Code pode ser usado para abrir e editar a pasta inteira.
 
 O projeto usa somente a biblioteca padrão do Java.
@@ -25,6 +26,10 @@ Cada aba guarda a própria sessão em sessionStorage. Recarregar uma aba recuper
 A opção Jogar novamente aparece ao fim da partida para o criador da sala.
 
 Durante a partida, o ícone de menu no topo reúne as instruções e a opção de sair. O administrador também pode encerrar a partida, sem declarar um vencedor. Ao sair, a administração passa ao primeiro participante restante. Com pelo menos dois jogadores a partida continua; se restar apenas um, a sala volta a aguardar participantes. Salas vazias são removidas. Uma vitória por descarte da última carta exibe o vencedor com troféu e confetes, respeitando a preferência por menos movimento.
+
+O servidor deve continuar aberto enquanto houver jogadores na mesa. Encerrar uma partida pelo menu mantém o servidor e a sala disponíveis para uma revanche. Se a conexão cair, a interface bloqueia as ações e tenta recuperar a sessão automaticamente; o botão Reconectar agora permite tentar imediatamente. Reiniciar o servidor apaga as salas em memória, e os jogadores precisam entrar novamente.
+
+Execute `test.cmd` no Windows ou `sh test.sh` no Linux/macOS para verificar as regras, a comunicação RMI/HTTP/SSE e a interface. Os testes da interface também podem ser executados separadamente com `node --test frontend/tests/interface.test.cjs`.
 
 ## Executar no Linux ou macOS
 
@@ -107,7 +112,7 @@ Os callbacks são entregues fora do monitor que protege as regras. Um cliente de
 - +2 e +4 aplicam a compra e pulam o próximo jogador.
 - +4 exige ausência de outra carta da cor atual.
 - Curingas exigem uma das quatro cores válidas.
-- UNO deve ser declarado antes de descartar a penúltima carta. Esquecer gera compra de duas cartas.
+- UNO pode ser declarado antes de descartar a penúltima carta. A declaração é opcional, sem compra automática de cartas por esquecer.
 - O jogador que esvazia a mão vence. A compra de uma carta especial final é aplicada antes de encerrar.
 - Não há acúmulo de +2/+4, desafio do +4 ou pontuação por rodadas.
 

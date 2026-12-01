@@ -109,11 +109,25 @@ public final class TesteRede {
                             "requestId=" + UUID.randomUUID() + "&version=" + menuVersion + "&action=end", ownerToken);
                     require(ended.statusCode() == 200 && remote.state(ownerToken).winnerId() == null
                             && remote.state(ownerToken).phase().equals(Sala.FINISHED), "Encerramento HTTP falhou.");
+                    require(remote.state(guestToken).phase().equals(Sala.FINISHED),
+                            "Encerramento não chegou ao estado do convidado.");
+                    HttpResponse<String> health = client.send(HttpRequest.newBuilder(URI.create(root + "/api/health"))
+                            .build(), HttpResponse.BodyHandlers.ofString());
+                    require(health.statusCode() == 200, "Encerrar a partida derrubou o servidor.");
+                    HttpResponse<String> restarted = post(client, root + "/api/actions",
+                            "requestId=" + UUID.randomUUID() + "&version=" + remote.state(ownerToken).version()
+                                    + "&action=start", ownerToken);
+                    require(restarted.statusCode() == 200 && remote.state(guestToken).hand().size() == 7,
+                            "Revanche por HTTP falhou.");
                     HttpResponse<String> left = post(client, root + "/api/leave", "", ownerToken);
                     require(left.statusCode() == 200 && remote.state(guestToken).ownerId()
-                            .equals(remote.state(guestToken).players().get(0).id()), "Saída HTTP falhou.");
+                            .equals(remote.state(guestToken).players().get(0).id())
+                            && remote.state(guestToken).phase().equals(Sala.WAITING), "Saída HTTP falhou.");
                     require(post(client, root + "/api/leave", "", ownerToken).statusCode() == 200,
                             "Repetir saída HTTP falhou.");
+                    HttpResponse<String> expired = client.send(HttpRequest.newBuilder(URI.create(root + "/api/state"))
+                            .header("Authorization", "Bearer " + ownerToken).build(), HttpResponse.BodyHandlers.ofString());
+                    require(expired.statusCode() == 401, "Sessão removida precisa pedir nova entrada.");
                     // parte 3: a página principal é servida e o estado é consultado pela api
                     HttpResponse<String> page = client.send(HttpRequest.newBuilder(URI.create(root)).build(),
                             HttpResponse.BodyHandlers.ofString());

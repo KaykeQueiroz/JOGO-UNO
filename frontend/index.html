@@ -43,6 +43,11 @@
     </nav>
   </header>
 
+  <div id="connection-alert" class="connection-alert" role="status" hidden>
+    <span>Sem conexão com o servidor do jogo. Tentando reconectar…</span>
+    <button id="reconnect" type="button">Reconectar agora</button>
+  </div>
+
   <main>
     <!-- ======================= 2) mesa de jogo ======================= -->
     <section class="table" id="table" aria-label="Mesa de UNO">
@@ -158,7 +163,7 @@
       a carta comprada ou passar.</p>
     <p>⊘ pula a vez, ⇄ inverte o sentido e +2 faz o próximo jogador comprar duas cartas e perder a vez. Curingas
       permitem escolher a cor. O +4 só pode ser usado sem outra carta da cor atual.</p>
-    <p>Declare UNO antes de jogar a penúltima carta. Se esquecer, compre duas. Vence quem ficar sem cartas.</p>
+    <p>Você pode declarar UNO antes de jogar a penúltima carta. A declaração é opcional e não há penalidade automática por esquecer. Vence quem ficar sem cartas.</p>
     <button class="primary" id="close-rules">Entendi</button>
   </dialog>
 

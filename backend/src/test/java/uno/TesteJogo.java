@@ -146,7 +146,7 @@ public final class TesteJogo {
     }
 
     // recusa jogadas inválidas (fora da vez, carta alheia, cor errada) sem alterar o estado,
-    // e confere penalidade por esquecer o uno, uno declarado, vitória e partida encerrada
+    // e confere ausência de penalidade automática, uno declarado, vitória e partida encerrada
     private static void actions() throws Exception {
         Sala room = game(3);
         prepare(room, "5");
@@ -163,15 +163,20 @@ public final class TesteJogo {
         room.play(first, first.hand.get(0).id(), null);
         check(room.turn == 1 && first.hand.size() == 2, "turno avançou");
 
-        // ficar com uma carta sem ter declarado uno gera penalidade de duas cartas
-        Sala penalty = game(2);
+        // ficar com uma carta sem declarar UNO não gera compra automática
+        Sala optionalUno = game(2);
 
-        prepare(penalty, "5");
-        penalty.players.get(0).hand.remove(2);
-        penalty.play(penalty.players.get(0), penalty.players.get(0).hand.get(0).id(), null);
-        check(penalty.players.get(0).hand.size() == 3, "penalidade UNO");
+        prepare(optionalUno, "5");
+        optionalUno.players.get(0).hand.remove(2);
+        int deckBefore = optionalUno.deck.size();
+        optionalUno.action(optionalUno.players.get(0),
+                command(optionalUno, "play", optionalUno.players.get(0).hand.get(0).id(), null));
+        check(optionalUno.players.get(0).hand.size() == 1, "sem penalidade automática de UNO");
+        check(optionalUno.deck.size() == deckBefore, "não compra cartas por esquecer UNO");
+        check(optionalUno.history.stream().noneMatch(message -> message.contains("esqueceu")),
+                "não registra penalidade removida");
 
-        // declarando uno antes de jogar a penúltima carta, não há penalidade
+        // a declaração opcional de UNO continua funcionando
         Sala declared = game(2);
 
         prepare(declared, "5");

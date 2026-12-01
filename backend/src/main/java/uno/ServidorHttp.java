@@ -142,8 +142,11 @@ public final class ServidorHttp implements AutoCloseable {
 
         // consulta do estado atual (usa o token do cabeçalho Authorization)
         if (path.equals("/api/state") && method.equals("GET")) {
-            String token = token(exchange);
-            respond(exchange, 200, service.state(token));
+            try {
+                respond(exchange, 200, service.state(token(exchange)));
+            } catch (ErroJogo e) {
+                respond(exchange, 401, Map.of("error", e.getMessage()));
+            }
             return;
         }
 

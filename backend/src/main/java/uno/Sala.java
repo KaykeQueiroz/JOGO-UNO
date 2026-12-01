@@ -278,14 +278,6 @@ final class Sala {
         color = nextColor;
         note(player.name + " jogou " + label(card) + ".");
 
-        // quem fica com uma carta sem ter declarado uno compra duas de penalidade
-        boolean hasOneCardLeft = (player.hand.size() == 1);
-        boolean forgotUno = hasOneCardLeft && !player.uno;
-        if (forgotUno) {
-            draw(player, 2);
-            note(player.name + " esqueceu o UNO e comprou duas cartas.");
-        }
-
         // steps indica quantas posições o turno avança (1 = próximo jogador, 2 = pula um jogador)
         int steps = 1;
         String value = card.value();

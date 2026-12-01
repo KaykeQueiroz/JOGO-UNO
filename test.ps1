@@ -8,3 +8,5 @@ if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar os testes.' }
 if ($LASTEXITCODE -ne 0) { throw 'Falha nos testes.' }
 & java -cp backend/build/classes uno.TesteRede
 if ($LASTEXITCODE -ne 0) { throw 'Falha nos testes de rede.' }
+& node --test frontend/tests/interface.test.cjs
+if ($LASTEXITCODE -ne 0) { throw 'Falha nos testes da interface.' }

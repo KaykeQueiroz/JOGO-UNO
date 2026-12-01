@@ -15,6 +15,9 @@ let queued = null;
 let processing = false;
 let toastTimer;
 let announcedWinner = null;
+let disconnected = false;
+let reconnectTimer;
+let reconnecting = null;
 
 function node(tag, content = '', className = '') {
   const result = document.createElement(tag);
@@ -31,17 +34,107 @@ function notice(message) {
 }
 
 async function request(path, form, token = session?.token) {
-  const options = { headers: {} };
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 8000);
+  const options = { headers: {}, signal: controller.signal };
   if (token) options.headers.Authorization = 'Bearer ' + token;
   if (form) {
     options.method = 'POST';
     options.headers['Content-Type'] = 'application/x-www-form-urlencoded';
     options.body = new URLSearchParams(form);
   }
-  const response = await fetch(path, options);
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.error || 'Não foi possível concluir a ação.');
-  return data;
+  try {
+    const response = await fetch(path, options);
+    const data = await response.json();
+    if (!response.ok) {
+      const error = new Error(data.error || 'Não foi possível concluir a ação.');
+      error.status = response.status;
+      error.retryable = response.status >= 500;
+      throw error;
+    }
+    return data;
+  } catch (error) {
+    if (error instanceof TypeError || error.name === 'AbortError') {
+      const unavailable = new Error('Sem conexão com o servidor do jogo. Tente reconectar.');
+      unavailable.retryable = true;
+      throw unavailable;
+    }
+    throw error;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+function setDisconnected(value) {
+  disconnected = value;
+  element('connection-alert').hidden = !value;
+  if (!value) {
+    clearTimeout(reconnectTimer);
+    reconnectTimer = null;
+  }
+  if (session) document.querySelector('.mode').textContent = value
+    ? 'Reconectando à sala ' + session.room : 'Sala ' + session.room + ' · conectado';
+  render();
+}
+
+function scheduleReconnect() {
+  if (reconnectTimer || !session) return;
+  const saved = session;
+  reconnectTimer = setTimeout(() => {
+    reconnectTimer = null;
+    if (session === saved) refreshConnection();
+  }, 3000);
+}
+
+async function refreshConnection() {
+  const saved = session;
+  if (!saved || reconnecting === saved) return;
+  reconnecting = saved;
+  element('reconnect').disabled = true;
+  try {
+    const next = await request('/api/state', null, saved.token);
+    if (session !== saved) return;
+    await receive(next);
+    if (session !== saved) return;
+    setDisconnected(false);
+    if (!events || events.readyState === EventSource.CLOSED) openEvents(saved);
+  } catch (error) {
+    if (session !== saved) return;
+    if (error.status === 401) {
+      resetSession();
+      element('setup').showModal();
+      notice('Sua sessão terminou. Crie uma sala ou entre novamente.');
+    } else {
+      setDisconnected(true);
+      scheduleReconnect();
+    }
+  } finally {
+    if (reconnecting === saved) reconnecting = null;
+    element('reconnect').disabled = false;
+  }
+}
+
+function openEvents(saved) {
+  events?.close();
+  const stream = new EventSource('/api/events?token=' + encodeURIComponent(saved.token));
+  events = stream;
+  stream.onmessage = async event => {
+    if (session !== saved || events !== stream) return;
+    try {
+      await receive(JSON.parse(event.data));
+      if (session === saved) setDisconnected(false);
+    } catch (error) {
+      if (session !== saved) return;
+      console.error('Falha ao atualizar a partida', error);
+      setDisconnected(true);
+      scheduleReconnect();
+    }
+  };
+  stream.onerror = () => {
+    if (session !== saved || events !== stream) return;
+    setDisconnected(true);
+    scheduleReconnect();
+  };
 }
 
 function myTurn() {
@@ -62,7 +155,7 @@ function cardNode(card) {
 
 function render() {
   if (!state) return;
-  const blocked = pending || animating;
+  const blocked = pending || animating || disconnected;
   const mine = state.players.find(player => player.id === session.playerId);
   const myIndex = state.players.findIndex(player => player.id === session.playerId);
   const opponents = [...state.players.slice(myIndex + 1), ...state.players.slice(0, myIndex)];
@@ -128,8 +221,8 @@ function render() {
     ? 'Compartilhe o código ' + state.room + '. O criador da sala inicia a partida.'
     : state.phase === 'FINISHED' ? 'O administrador pode iniciar uma nova partida. Use o menu para sair.'
     : state.drawnCardId ? 'Jogue a carta comprada ou passe a vez.'
-    : 'Combine a cor ou o símbolo. Declare UNO antes da penúltima carta.';
-  if (!myTurn()) element('colors').close();
+    : 'Combine a cor ou o símbolo. Declarar UNO é opcional, sem penalidade automática.';
+  if (!myTurn() || disconnected) element('colors').close();
   if (!animating) showWinner();
 }
 
@@ -218,7 +311,8 @@ async function receive(next) {
 }
 
 async function action(name, extra = {}) {
-  if (!state || pending || animating) return;
+  if (!state || pending || animating || disconnected) return;
+  const activeSession = session;
   pending = true;
   render();
   const requestId = Array.from(crypto.getRandomValues(new Uint8Array(16)),
@@ -228,15 +322,20 @@ async function action(name, extra = {}) {
     // Reutiliza o identificador se a resposta se perder após uma jogada aceita.
     let result;
     try {
-      result = await request('/api/actions', command);
+      result = await request('/api/actions', command, activeSession.token);
     } catch (error) {
-      if (!(error instanceof TypeError)) throw error;
-      result = await request('/api/actions', command);
+      if (!error.retryable) throw error;
+      if (session !== activeSession) return;
+      result = await request('/api/actions', command, activeSession.token);
     }
+    if (session !== activeSession) return;
     await receive(result);
+    if (session === activeSession) setDisconnected(false);
   } catch (error) {
-    notice(error.message);
-    try { await receive(await request('/api/state')); } catch (refreshError) { console.error(refreshError); }
+    if (session !== activeSession) return;
+    notice(error.retryable ? 'Conexão interrompida. Vamos conferir o estado da partida.' : error.message);
+    if (error.retryable) setDisconnected(true);
+    await refreshConnection();
   } finally {
     pending = false;
     render();
@@ -244,7 +343,7 @@ async function action(name, extra = {}) {
 }
 
 function choose(card) {
-  if (pending || animating || !state.playableIds.includes(card.id)) return;
+  if (pending || animating || disconnected || !state?.playableIds.includes(card.id)) return;
   if (card.color !== 'wild') {
     action('play', { cardId: card.id });
     return;
@@ -265,22 +364,29 @@ function choose(card) {
 async function connect(saved) {
   session = saved;
   state = null;
+  queued = null;
   sessionStorage.setItem('uno-session', JSON.stringify(saved));
   events?.close();
-  await receive(await request('/api/state'));
-  document.querySelector('.mode').textContent = 'Sala ' + session.room;
-  events = new EventSource('/api/events?token=' + encodeURIComponent(session.token));
-  events.onmessage = event => { if (session === saved) receive(JSON.parse(event.data)); };
-  events.onopen = () => {
-    if (session === saved) document.querySelector('.mode').textContent = 'Sala ' + saved.room + ' · conectado';
-  };
-  events.onerror = () => {
-    if (session === saved) document.querySelector('.mode').textContent = 'Reconectando à sala ' + saved.room;
-  };
-  element('setup').close();
+  events = null;
+  try {
+    await receive(await request('/api/state'));
+    setDisconnected(false);
+    openEvents(saved);
+    element('setup').close();
+  } catch (error) {
+    if (!error.retryable) throw error;
+    // Uma queda de rede não invalida a sessão salva nem a mão do jogador.
+    setDisconnected(true);
+    element('setup').close();
+    scheduleReconnect();
+  }
 }
 
 function resetSession() {
+  clearTimeout(reconnectTimer);
+  reconnectTimer = null;
+  disconnected = false;
+  element('connection-alert').hidden = true;
   events?.close();
   events = null;
   sessionStorage.removeItem('uno-session');
@@ -304,14 +410,14 @@ function resetSession() {
 }
 
 async function leaveGame() {
-  if (!session || pending || animating) return;
+  if (!session || pending || animating || disconnected) return;
   pending = true;
   render();
   try {
     try {
       await request('/api/leave', {});
     } catch (error) {
-      if (!(error instanceof TypeError)) throw error;
+      if (!error.retryable) throw error;
       await request('/api/leave', {});
     }
     resetSession();
@@ -319,6 +425,10 @@ async function leaveGame() {
     notice('Você saiu da partida.');
   } catch (error) {
     notice(error.message);
+    if (error.retryable) {
+      setDisconnected(true);
+      await refreshConnection();
+    }
   } finally {
     pending = false;
     render();
@@ -326,6 +436,7 @@ async function leaveGame() {
 }
 
 element('draw').onclick = () => action('draw');
+element('reconnect').onclick = refreshConnection;
 element('pass').onclick = () => action('pass');
 element('uno').onclick = () => action('uno');
 element('new-game').onclick = () => action('start');
