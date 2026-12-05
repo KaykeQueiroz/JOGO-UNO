@@ -9,6 +9,9 @@ import static uno.DadosJogo.*;
 /**
  * representa o servidor do jogo.
  *
+ * valida os pedidos/tokens e mantém o estado das salas e dos jogadores.
+ * o servidor atualiza o estado e agenda callbacks para a jogada
+ * 
  * Os métodos são synchronized para evitar que várias pessoas alterem as salas
  * ao mesmo tempo. As notificações são enviadas separadamente, para que um
  * cliente lento não atrapalhe os outros jogadores.

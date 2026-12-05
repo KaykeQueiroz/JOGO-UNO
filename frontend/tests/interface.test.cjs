@@ -191,6 +191,35 @@ test('vitória aparece uma vez por partida e novamente após uma revanche', asyn
   assert.equal(reduced.animations.length, 0);
 });
 
+test('quem perde recebe apenas o aviso do vencedor, inclusive ao recarregar e na revanche', async () => {
+  const b = await browser({ initial: playing(), session: { ...saved, playerId: 'guest' }, reducedMotion: false });
+  await b.streams[0].emit(victory());
+  assert.equal(b.elements['winner-dialog'].open, false);
+  assert.equal(b.elements.toast.textContent, 'Admin venceu!');
+  assert.equal(b.elements.toast.classList.contains('show'), true);
+  assert.equal(b.elements.turn.textContent, 'Admin venceu!');
+  assert.equal(b.animations.some(animation => animation.options.duration === 750), false, 'sem troféu animado');
+  assert.equal(b.animations.some(animation => animation.options.easing === 'ease-in'), false, 'sem confetes');
+  const noticeTimer = [...b.timers.keys()];
+  b.run('render()');
+  await b.streams[0].emit(victory());
+  assert.deepEqual([...b.timers.keys()], noticeTimer, 'o aviso não se repete para o mesmo resultado');
+  await b.streams[0].emit({ ...playing(), version: 4 });
+  await b.streams[0].emit({ ...victory(), version: 5 });
+  assert.equal(b.elements['winner-dialog'].openCount, 0);
+  assert.notDeepEqual([...b.timers.keys()], noticeTimer, 'a revanche gera um novo aviso');
+
+  const reloaded = await browser({ initial: victory(), session: { ...saved, playerId: 'guest' }, reducedMotion: false });
+  assert.equal(reloaded.elements['winner-dialog'].open, false);
+  assert.equal(reloaded.elements.toast.textContent, 'Admin venceu!');
+  assert.equal(reloaded.animations.some(animation => animation.options.duration === 750 || animation.options.easing === 'ease-in'), false);
+
+  const owner = await browser({ initial: { ...victory(), winnerId: 'guest' }, reducedMotion: false });
+  assert.equal(owner.elements['winner-dialog'].open, false, 'o administrador também recebe apenas um aviso ao perder');
+  assert.equal(owner.elements.toast.textContent, 'Convidado venceu!');
+  assert.equal(owner.animations.some(animation => animation.options.duration === 750 || animation.options.easing === 'ease-in'), false);
+});
+
 test('sair limpa sessão, mesa e conexão; eventos antigos não alteram uma nova sala', async () => {
   const b = await browser();
   const oldStream = b.streams[0];

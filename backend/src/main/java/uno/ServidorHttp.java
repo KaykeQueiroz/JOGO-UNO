@@ -13,8 +13,11 @@ import static uno.DadosJogo.*;
 
 /**
  * ponte entre o navegador e o servidor rmi.
+ * invoca o execute no stub RMI 
  * traduz os pedidos http para chamadas rmi e transforma os callbacks em eventos sse
  * (server-sent events), que mantêm uma conexão aberta enviando atualizações ao navegador.
+ * 
+ * ponte receb os callbacks e envia para o navegador via sse
  */
 
 public final class ServidorHttp implements AutoCloseable {

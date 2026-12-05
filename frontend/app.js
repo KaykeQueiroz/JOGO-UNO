@@ -1,3 +1,4 @@
+// envia ação por HTTP para ponte
 // lógica da interface: conversa com a api da ponte http (fetch e eventsource), guarda a sessão da aba,
 // desenha a mesa, a mão e os adversários a cada estado recebido e dispara as animações.
 'use strict';
@@ -238,7 +239,12 @@ function showWinner() {
   announcedWinner = key;
   element('menu-dialog').close();
   element('rules-dialog').close();
-  element('winner-title').textContent = winner.id === session.playerId ? 'Você venceu!' : winner.name + ' venceu!';
+  if (winner.id !== session.playerId) {
+    element('winner-dialog').close();
+    notice(winner.name + ' venceu!');
+    return;
+  }
+  element('winner-title').textContent = 'Você venceu!';
   element('winner-message').textContent = 'Parabéns, ' + winner.name + '! A última carta foi jogada e a vitória é sua.';
   element('winner-dialog').showModal();
   celebrateWinner();
